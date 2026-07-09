@@ -1,0 +1,24 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gästebefragung</title><link rel="stylesheet" href="style.css"></head>
+<body><header class="top"><div class="brand">📱 Gästebefragung</div><nav><a href="index.html">Start</a><a href="game.html">Spielshow</a></nav></header>
+<main class="wrap"><div class="card"><h2 id="title">Familienduell – eure Antworten</h2><p class="notice">Bitte spontan antworten. Kurze Antworten sind perfekt. Fragen dürfen leer bleiben.</p><label>Dein Name, optional</label><input id="guestName" placeholder="z. B. Anna"><div id="questions"></div><button class="btn gold" id="sendBtn">Antworten absenden</button><p id="msg"></p></div></main>
+<script src="config.js"></script><script src="app.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+document.getElementById("title").textContent = "Familienduell – " + coupleNames();
+document.getElementById("questions").innerHTML = QUESTIONS.map((q,i)=>`<div class="qbox"><label>${i+1}. ${escapeHtml(q)}</label><input id="a${i}" placeholder="Deine Antwort"></div>`).join("");
+let db=null;
+try{ assertConfig(); db=getFirestore(initializeApp(window.FD_FIREBASE_CONFIG)); }catch(e){ document.getElementById("msg").innerHTML="⚠️ "+escapeHtml(e.message); }
+document.getElementById("sendBtn").onclick = async () => {
+  const btn=document.getElementById("sendBtn");
+  const answers=QUESTIONS.map((_,i)=>document.getElementById("a"+i).value.trim());
+  if(!answers.some(Boolean)){ document.getElementById("msg").innerHTML="Bitte mindestens eine Frage beantworten."; return; }
+  btn.disabled=true;
+  try{
+    await addDoc(collection(db,"games",gameId(),"responses"),{name:document.getElementById("guestName").value.trim(),answers,createdAt:serverTimestamp(),userAgent:navigator.userAgent});
+    beep("win"); document.getElementById("msg").innerHTML="✅ Danke! Deine Antworten wurden gespeichert.";
+    document.getElementById("guestName").value=""; QUESTIONS.forEach((_,i)=>document.getElementById("a"+i).value="");
+  }catch(e){ document.getElementById("msg").innerHTML="⚠️ Speichern fehlgeschlagen: "+escapeHtml(e.message); }
+  finally{ btn.disabled=false; }
+};
+</script></body></html>

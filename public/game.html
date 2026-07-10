@@ -1,24 +1,50 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Spielshow</title><link rel="stylesheet" href="style.css"></head>
-<body><div id="bigX" class="bigX">❌</div><div id="finalOverlay" class="finalOverlay"><div class="finalBox"><h1 id="winnerText">Gewonnen!</h1><button class="btn gold" onclick="document.getElementById('finalOverlay').classList.remove('show')">Zurück zum Spiel</button><div id="confetti" class="confetti"></div></div></div>
+<body>
+<div id="introOverlay" class="introOverlay">
+  <div class="introCard">
+    <div class="trophy">🏆</div>
+    <div class="introNames" id="introNames">Familienduell Hochzeit</div>
+    <p class="lead">Team Braut gegen Team Bräutigam</p>
+    <button class="btn gold" id="startShowBtn">Spiel starten</button>
+  </div>
+</div>
+<div id="bigX" class="bigX">❌</div><div id="finalOverlay" class="finalOverlay"><div class="finalBox"><h1 id="winnerText">Gewonnen!</h1><button class="btn gold" onclick="document.getElementById('finalOverlay').classList.remove('show')">Zurück zum Spiel</button><div id="confetti" class="confetti"></div></div></div>
 <header class="top noPrint"><div class="brand">📺 Spielshow</div><nav><a href="index.html">Start</a><a href="survey.html">Gästebefragung</a><a href="admin.html">Admin</a><a href="moderator.html">Moderation</a></nav></header>
 <main class="wrap">
 <div class="scoreboard"><div class="team"><b id="brideName">TEAM BRAUT</b><div id="scoreBride" class="score">0</div></div><div class="vs">VS</div><div class="team"><b id="groomName">TEAM BRÄUTIGAM</b><div id="scoreGroom" class="score">0</div></div></div>
 <div class="board"><div class="qtitle" id="gameQuestion">Lade Antworten …</div><div class="answers" id="gameAnswers"></div><div class="xrow" id="xrow"></div></div>
 <div class="row controls noPrint" style="justify-content:center;margin-top:18px">
 <button class="btn gold" id="prevBtn">◀ Frage</button><button class="btn gold" id="nextBtn">Nächste Frage ▶</button><button class="btn red" id="xBtn">❌ Fehler</button><button class="btn" id="clearXBtn">X zurücksetzen</button><button class="btn" id="brideBtn">Punkte Braut</button><button class="btn" id="groomBtn">Punkte Bräutigam</button><button class="btn green" id="finalBtn">Finale</button><button class="btn" id="fullBtn">Vollbild</button><button class="btn" id="resetBtn">Reset</button></div>
-<p class="small noPrint" id="liveInfo"></p></main>
+<p class="small noPrint" id="liveInfo"></p><p class="small noPrint"><span class="statusDot"></span>Moderatorsteuerung verbunden</p></main>
 <script src="config.js"></script><script src="app.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, collection, onSnapshot, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 let responses=[],qIndex=0,revealed={},xCount=0,scoreBride=0,scoreGroom=0,lastReveal=null;
-document.getElementById("brideName").textContent=teamBride(); document.getElementById("groomName").textContent=teamGroom();
-function countsFor(i){const map={}; responses.forEach(r=>{const raw=(r.answers||[])[i]||""; const key=normalizeAnswer(raw); if(key) map[key]=(map[key]||0)+1;}); return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([text,pts])=>({text:displayAnswer(text),pts}));}
+document.getElementById("introNames").textContent=coupleNames();document.getElementById("startShowBtn").onclick=()=>{document.getElementById("introOverlay").classList.add("hidden");soundRound();};document.getElementById("brideName").textContent=teamBride(); document.getElementById("groomName").textContent=teamGroom();
+function countsFor(i){const map={}; responses.forEach(r=>{const raw=(r.answers||[])[i]||""; const key=canonicalAnswer(raw); if(key) map[key]=(map[key]||0)+1;}); return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([text,pts])=>({text:displayAnswer(text),pts}));}
 function renderGame(){document.getElementById("scoreBride").textContent=scoreBride;document.getElementById("scoreGroom").textContent=scoreGroom;document.getElementById("gameQuestion").textContent=(qIndex+1)+". "+QUESTIONS[qIndex];const ans=countsFor(qIndex);let html="";for(let i=0;i<5;i++){const a=ans[i]||{text:"—",pts:0};const key=qIndex+"-"+i;html+=`<div class="answer ${revealed[key]?"":"covered"} ${lastReveal===key?"reveal":""}" data-i="${i}"><div class="num">${i+1}</div><div class="txt">${escapeHtml(a.text)}</div><div class="pts">${a.pts}</div></div>`;}document.getElementById("gameAnswers").innerHTML=html;document.querySelectorAll(".answer").forEach(el=>el.onclick=()=>{const k=qIndex+"-"+el.dataset.i;revealed[k]=true;lastReveal=k;beep("reveal");renderGame();setTimeout(()=>{lastReveal=null;renderGame();},650);});document.getElementById("xrow").textContent="❌".repeat(xCount);document.getElementById("liveInfo").textContent="Live-Antworten: "+responses.length+" · Runde "+(qIndex+1)+"/"+QUESTIONS.length+" · Tastatur: Pfeile, 1–5, X, B, G, F";}
 function roundPoints(){return countsFor(qIndex).reduce((s,a,i)=>s+(revealed[qIndex+"-"+i]?a.pts:0),0)}
 function showX(){const bx=document.getElementById("bigX");bx.classList.add("show");setTimeout(()=>bx.classList.remove("show"),700)}
-function finale(){const winner=scoreBride===scoreGroom?"Unentschieden!":(scoreBride>scoreGroom?teamBride():teamGroom());document.getElementById("winnerText").textContent=winner+" gewinnt!";const c=document.getElementById("confetti");c.innerHTML="";for(let i=0;i<90;i++){const s=document.createElement("span");s.style.left=Math.random()*100+"vw";s.style.animationDelay=(Math.random()*1.8)+"s";s.style.transform="rotate("+Math.random()*360+"deg)";c.appendChild(s)}document.getElementById("finalOverlay").classList.add("show");beep("win")}
-document.getElementById("nextBtn").onclick=()=>{if(qIndex<QUESTIONS.length-1)qIndex++;xCount=0;renderGame();};document.getElementById("prevBtn").onclick=()=>{if(qIndex>0)qIndex--;xCount=0;renderGame();};document.getElementById("xBtn").onclick=()=>{xCount=Math.min(3,xCount+1);beep("x");showX();renderGame();};document.getElementById("clearXBtn").onclick=()=>{xCount=0;renderGame();};document.getElementById("brideBtn").onclick=()=>{scoreBride+=roundPoints();beep("ok");renderGame();};document.getElementById("groomBtn").onclick=()=>{scoreGroom+=roundPoints();beep("ok");renderGame();};document.getElementById("resetBtn").onclick=()=>{if(confirm("Spielstand wirklich zurücksetzen?")){qIndex=0;revealed={};xCount=0;scoreBride=0;scoreGroom=0;renderGame();}};document.getElementById("fullBtn").onclick=()=>document.documentElement.requestFullscreen?.();document.getElementById("finalBtn").onclick=finale;
+function finale(){const winner=scoreBride===scoreGroom?"Unentschieden!":(scoreBride>scoreGroom?teamBride():teamGroom());document.getElementById("winnerText").textContent=winner+" gewinnt!";const c=document.getElementById("confetti");c.innerHTML="";for(let i=0;i<90;i++){const s=document.createElement("span");s.style.left=Math.random()*100+"vw";s.style.animationDelay=(Math.random()*1.8)+"s";s.style.transform="rotate("+Math.random()*360+"deg)";c.appendChild(s)}document.getElementById("finalOverlay").classList.add("show");soundFinal()}
+document.getElementById("nextBtn").onclick=()=>{if(qIndex<QUESTIONS.length-1)qIndex++;xCount=0;soundRound();renderGame();};document.getElementById("prevBtn").onclick=()=>{if(qIndex>0)qIndex--;xCount=0;soundRound();renderGame();};document.getElementById("xBtn").onclick=()=>{xCount=Math.min(3,xCount+1);beep("x");showX();renderGame();};document.getElementById("clearXBtn").onclick=()=>{xCount=0;renderGame();};document.getElementById("brideBtn").onclick=()=>{scoreBride+=roundPoints();soundPoints();renderGame();};document.getElementById("groomBtn").onclick=()=>{scoreGroom+=roundPoints();soundPoints();renderGame();};document.getElementById("resetBtn").onclick=()=>{if(confirm("Spielstand wirklich zurücksetzen?")){qIndex=0;revealed={};xCount=0;scoreBride=0;scoreGroom=0;renderGame();}};document.getElementById("fullBtn").onclick=()=>document.documentElement.requestFullscreen?.();document.getElementById("finalBtn").onclick=finale;
 document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")document.getElementById("nextBtn").click();if(e.key==="ArrowLeft")document.getElementById("prevBtn").click();if("12345".includes(e.key)){const i=Number(e.key)-1;document.querySelector(`.answer[data-i="${i}"]`)?.click();}if(e.key.toLowerCase()==="x")document.getElementById("xBtn").click();if(e.key.toLowerCase()==="b")document.getElementById("brideBtn").click();if(e.key.toLowerCase()==="g")document.getElementById("groomBtn").click();if(e.key.toLowerCase()==="f")finale();});
-try{assertConfig();const db=getFirestore(initializeApp(window.FD_FIREBASE_CONFIG));onSnapshot(collection(db,"games",gameId(),"responses"),snap=>{responses=snap.docs.map(d=>d.data());renderGame();},err=>{document.getElementById("gameQuestion").textContent="Fehler beim Laden: "+err.message;});}catch(e){document.getElementById("gameQuestion").textContent=e.message;}
+
+let controlDocRef=null;
+async function applyRemoteCommand(data){
+  if(!data || !data.commandId || data.commandId===window.__lastCommandId) return;
+  window.__lastCommandId=data.commandId;
+  const cmd=data.command, val=data.value;
+  if(cmd==="reveal"){ const el=document.querySelector(`.answer[data-i="${val}"]`); if(el) el.click(); }
+  if(cmd==="x") document.getElementById("xBtn").click();
+  if(cmd==="clearX") document.getElementById("clearXBtn").click();
+  if(cmd==="next") document.getElementById("nextBtn").click();
+  if(cmd==="prev") document.getElementById("prevBtn").click();
+  if(cmd==="bride") document.getElementById("brideBtn").click();
+  if(cmd==="groom") document.getElementById("groomBtn").click();
+  if(cmd==="final") finale();
+  if(cmd==="start"){document.getElementById("introOverlay").classList.add("hidden");soundRound();}
+}
+
+try{assertConfig();const db=getFirestore(initializeApp(window.FD_FIREBASE_CONFIG));onSnapshot(collection(db,"games",gameId(),"responses"),snap=>{responses=snap.docs.map(d=>d.data());renderGame();},err=>{document.getElementById("gameQuestion").textContent="Fehler beim Laden: "+err.message;});controlDocRef=doc(db,"games",gameId(),"control","live");onSnapshot(controlDocRef,snap=>{if(snap.exists())applyRemoteCommand(snap.data());});}catch(e){document.getElementById("gameQuestion").textContent=e.message;}
 </script></body></html>

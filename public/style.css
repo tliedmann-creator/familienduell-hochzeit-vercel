@@ -23,3 +23,14 @@ table{width:100%;border-collapse:collapse;margin-bottom:18px}th,td{padding:10px;
 .finalOverlay{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle,#164bd0,#020617 75%)}.finalOverlay.show{display:flex}.finalBox h1{font-size:clamp(48px,9vw,120px)}.confetti span{position:fixed;top:-20px;width:10px;height:18px;background:var(--gold);animation:fall 3s linear forwards}.confetti span:nth-child(3n){background:var(--red)}.confetti span:nth-child(4n){background:var(--green)}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .qrBox{background:white;padding:16px;border-radius:20px;display:inline-block;color:#111}#qrCanvas{display:block}.moderatorGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.kbd{font-family:monospace;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:2px 6px}
 @media(max-width:850px){.grid,.scoreboard,.answers,.moderatorGrid{grid-template-columns:1fr}.vs{display:none}.txt{font-size:17px}.score{font-size:38px}.top{position:static}.answer{grid-template-columns:46px 1fr 58px}}@media print{header,.controls,.noPrint{display:none!important}body{background:white;color:black}.card{color:black;box-shadow:none;border:1px solid #aaa}}
+.introOverlay{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at center,#174de0,#020617 75%)}
+.introOverlay.hidden{display:none}
+.introCard{max-width:900px;padding:40px}
+.introNames{font-size:clamp(42px,7vw,92px);font-weight:1000;color:var(--gold);text-shadow:0 0 35px rgba(255,214,90,.75)}
+.trophy{font-size:110px;filter:drop-shadow(0 0 25px rgba(255,214,90,.8))}
+.remoteGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.remoteGrid .btn{width:100%;padding:16px}
+.answerPreview{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px;border-bottom:1px solid rgba(255,255,255,.12)}
+.statusDot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);margin-right:7px}
+.audienceOnly .top,.audienceOnly .controls,.audienceOnly .noPrint{display:none!important}
+@media(max-width:700px){.remoteGrid{grid-template-columns:1fr}.introCard{padding:20px}}

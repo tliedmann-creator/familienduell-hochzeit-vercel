@@ -1,3 +1,75 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Moderation</title><link rel="stylesheet" href="style.css"></head>
-<body><header class="top"><div class="brand">🎤 Moderation</div><nav><a href="index.html">Start</a><a href="game.html">Spielshow</a><a href="admin.html">Admin</a></nav></header>
-<main class="wrap"><div class="moderatorGrid"><div class="card"><h2>Sprechtexte</h2><p><b>Intro:</b> „Wir haben die Hochzeitsgäste gefragt – jetzt wollen wir sehen, wie gut Team Braut und Team Bräutigam unsere Gesellschaft einschätzen.“</p><p><b>Rundenstart:</b> „Wir suchen die fünf häufigsten Antworten auf die Frage …“</p><p><b>Fehler:</b> „Leider nicht auf der Tafel – das gibt ein X!“</p><p><b>Stehlen:</b> „Jetzt kann das andere Team die Runde noch klauen.“</p><p><b>Finale:</b> „Und damit steht fest: Das Team mit dem besten Gefühl für unsere Hochzeitsgäste ist …“</p></div><div class="card"><h2>Tastaturkürzel</h2><p><span class="kbd">1–5</span> Antwort aufdecken</p><p><span class="kbd">X</span> Fehler-X</p><p><span class="kbd">B</span> Punkte an Team Braut</p><p><span class="kbd">G</span> Punkte an Team Bräutigam</p><p><span class="kbd">←</span>/<span class="kbd">→</span> Frage wechseln</p><p><span class="kbd">F</span> Finale anzeigen</p></div></div><div class="card"><h2>Spielregeln</h2><p>Pro Frage versucht ein Team, die häufigsten Gästeantworten zu erraten. Jede aufgedeckte Antwort bringt so viele Punkte wie sie Nennungen hatte. Nach drei Fehlern darf das andere Team eine Antwort nennen und die Punkte stehlen.</p><button class="btn gold" onclick="window.print()">Drucken</button></div></main></body></html>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Moderatorsteuerung</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header class="top"><div class="brand">🎛️ Moderatorsteuerung</div><nav><a href="/">Start</a><a href="/admin.html">Auswertung</a><a href="/game.html" target="_blank">Spielshow öffnen</a></nav></header>
+<main class="wrap">
+<div class="grid">
+  <div class="card">
+    <h2>Live-Steuerung</h2>
+    <p><span class="statusDot"></span><span id="status">Verbinde …</span></p>
+    <div class="remoteGrid">
+      <button class="btn gold" data-cmd="start">🎬 Spiel starten</button>
+      <button class="btn green" data-cmd="final">🏆 Finale</button>
+      <button class="btn" data-cmd="prev">◀ Vorherige Frage</button>
+      <button class="btn" data-cmd="next">Nächste Frage ▶</button>
+      <button class="btn red" data-cmd="x">❌ Fehler-X</button>
+      <button class="btn" data-cmd="clearX">X löschen</button>
+      <button class="btn" data-cmd="bride">Punkte an Team Braut</button>
+      <button class="btn" data-cmd="groom">Punkte an Team Bräutigam</button>
+    </div>
+    <h3>Antworten aufdecken</h3>
+    <div class="remoteGrid">
+      <button class="btn gold" data-reveal="0">Antwort 1</button>
+      <button class="btn gold" data-reveal="1">Antwort 2</button>
+      <button class="btn gold" data-reveal="2">Antwort 3</button>
+      <button class="btn gold" data-reveal="3">Antwort 4</button>
+      <button class="btn gold" data-reveal="4">Antwort 5</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Aktuelle Antworten</h2>
+    <p>Teilnahmen: <b id="count">0</b></p>
+    <div id="preview">Lade …</div>
+  </div>
+</div>
+<div class="card">
+  <h2>Moderationshilfe</h2>
+  <p><b>Intro:</b> „Wir haben die Hochzeitsgäste gefragt – jetzt wollen wir sehen, welches Team das beste Gespür für unsere Gesellschaft hat.“</p>
+  <p><b>Fehler:</b> „Leider nicht auf der Tafel – das gibt ein X!“</p>
+  <p><b>Stehlen:</b> „Jetzt kann das andere Team die Runde noch klauen.“</p>
+</div>
+</main>
+<script src="/config.js"></script><script src="/app.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getFirestore, collection, onSnapshot, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+let responses=[], currentQuestion=0;
+assertConfig();
+const db=getFirestore(initializeApp(window.FD_FIREBASE_CONFIG));
+const controlRef=doc(db,"games",gameId(),"control","live");
+async function send(command,value=null){
+  await setDoc(controlRef,{command,value,commandId:Date.now()+"-"+Math.random(),sentAt:serverTimestamp()},{merge:true});
+}
+document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>send(b.dataset.cmd));
+document.querySelectorAll("[data-reveal]").forEach(b=>b.onclick=()=>send("reveal",Number(b.dataset.reveal)));
+function countsFor(i){
+  const map={};
+  responses.forEach(r=>{const raw=(r.answers||[])[i]||"";const k=canonicalAnswer(raw);if(k)map[k]=(map[k]||0)+1;});
+  return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5);
+}
+function render(){
+  document.getElementById("count").textContent=responses.length;
+  let html="";
+  QUESTIONS.forEach((q,i)=>{
+    html+=`<h3>${i+1}. ${escapeHtml(q)}</h3>`;
+    const c=countsFor(i);
+    if(!c.length) html+=`<p class="small">Noch keine Antworten</p>`;
+    c.forEach(([t,p],n)=>html+=`<div class="answerPreview"><span>${n+1}. ${escapeHtml(displayAnswer(t))}</span><b>${p}</b></div>`);
+  });
+  document.getElementById("preview").innerHTML=html;
+}
+onSnapshot(collection(db,"games",gameId(),"responses"),snap=>{
+  responses=snap.docs.map(d=>d.data());
+  document.getElementById("status").textContent="Verbunden";
+  render();
+},err=>document.getElementById("status").textContent="Fehler: "+err.message);
+</script></body></html>

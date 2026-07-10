@@ -1,19 +1,9 @@
 const QUESTIONS = [
-  "Was macht der Bräutigam morgens als Erstes?",
-  "Was ist die größte Macke der Braut?",
-  "Welches Essen liebt das Brautpaar?",
-  "Womit verbringt die Braut am liebsten ihre Freizeit?",
-  "Welches Wort beschreibt den Bräutigam am besten?",
-  "Wo wird das Paar in 10 Jahren leben?",
-  "Wer braucht morgens länger im Bad?",
-  "Was darf auf keiner Party fehlen?",
-  "Was war der schönste Urlaub des Paares?",
-  "Wer entschuldigt sich zuerst nach einem Streit?",
-  "Was schenkt man dem Paar besser nicht?",
-  "Welches Haustier passt zum Paar?",
-  "Welche Superkraft hätte die Braut gern?",
-  "Welche Superkraft hätte der Bräutigam gern?",
-  "Welches Lied darf auf der Hochzeit nicht fehlen?"
+  "Nenne etwas, das immer zwischen den Zähnen hängen bleibt.",
+  "Nenne etwas, das man im Hotelzimmer mitgehen lässt.",
+  "Nenne einen Ort, an dem niemand freiwillig ist.",
+  "Nenne etwas, das man vergisst, mit in den Urlaub zu nehmen.",
+  "Was darf auf keiner Hochzeit fehlen?"
 ];
 
 function normalizeAnswer(s){
@@ -22,6 +12,38 @@ function normalizeAnswer(s){
     .replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
     .replace(/\s+/g," ");
 }
+
+const ANSWER_ALIASES = {
+  "klopapier":"toilettenpapier",
+  "wc papier":"toilettenpapier",
+  "wc-papier":"toilettenpapier",
+  "toiletten papier":"toilettenpapier",
+  "zahnbuerste":"zahnbürste",
+  "zahnburste":"zahnbürste",
+  "buerste zum zaehneputzen":"zahnbürste",
+  "bier":"bier",
+  "pils":"bier",
+  "weizen":"bier",
+  "bierchen":"bier",
+  "chips":"chips",
+  "kartoffelchips":"chips",
+  "popcorn":"popcorn",
+  "party musik":"musik",
+  "musik":"musik",
+  "gute musik":"musik",
+  "freunde":"gäste",
+  "familie":"gäste",
+  "gaeste":"gäste",
+  "gäste":"gäste",
+  "brautpaar":"brautpaar",
+  "braut und braeutigam":"brautpaar",
+  "braut und bräutigam":"brautpaar"
+};
+function canonicalAnswer(s){
+  const n = normalizeAnswer(s);
+  return ANSWER_ALIASES[n] || n;
+}
+
 function displayAnswer(s){ return !s ? "" : s.charAt(0).toUpperCase()+s.slice(1); }
 function escapeHtml(s){ return String(s||"").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m])); }
 function gameId(){ return window.FD_GAME_ID || "hochzeit-familienduell"; }
@@ -66,3 +88,20 @@ function makeQR(canvas, text){
   };
   img.src = url;
 }
+
+function playSequence(notes){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    notes.forEach((n,i)=>{
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value=n.f; g.gain.value=.06;
+      o.start(now+n.t); g.gain.exponentialRampToValueAtTime(.0001,now+n.t+n.d);
+      o.stop(now+n.t+n.d);
+    });
+  }catch(e){}
+}
+function soundRound(){ playSequence([{f:440,t:0,d:.16},{f:660,t:.15,d:.16},{f:880,t:.3,d:.25}]); }
+function soundPoints(){ playSequence([{f:523,t:0,d:.14},{f:659,t:.12,d:.14},{f:784,t:.24,d:.22}]); }
+function soundFinal(){ playSequence([{f:392,t:0,d:.18},{f:523,t:.16,d:.18},{f:659,t:.32,d:.18},{f:784,t:.48,d:.4}]); }
